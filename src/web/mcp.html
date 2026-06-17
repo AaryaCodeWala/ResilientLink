@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ResilientLink — Mobile Command Post</title>
+    <style>
+      :root {
+        --bg: #0a0d14; --panel: #121726; --panel2: #1a2133; --line: #283150;
+        --txt: #dde6f5; --muted: #8090ad; --accent: #4ea1ff; --good: #45d39a;
+        --warn: #ffce4e; --bad: #ff5f6d;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; font: 13px/1.45 ui-monospace, "Cascadia Code", Consolas, monospace; background: var(--bg); color: var(--txt); }
+      header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+      header h1 { font-size: 15px; margin: 0; letter-spacing: 0.5px; }
+      .pill { padding: 2px 9px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); color: var(--muted); }
+      .pill.on { color: var(--good); border-color: var(--good); }
+      .pill.bad { color: var(--bad); border-color: var(--bad); }
+      main { display: grid; grid-template-columns: 1fr 380px; gap: 12px; padding: 12px; align-items: start; }
+      .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+      .card h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 0 0 9px; }
+      label { display: block; font-size: 11px; color: var(--muted); margin: 7px 0 3px; }
+      input, select, textarea, button { font: inherit; background: var(--panel2); color: var(--txt); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; width: 100%; }
+      button { cursor: pointer; }
+      button:hover { border-color: var(--accent); }
+      .row { display: flex; gap: 7px; }
+      .row > * { flex: 1; }
+      button.go { background: #14304f; border-color: var(--accent); color: #cfe6ff; margin-top: 7px; }
+      button.danger { background: #3a1620; border-color: var(--bad); color: #ffd0d6; }
+      button.live { background: var(--bad); color: #fff; }
+      #map { width: 100%; background: #070a11; border: 1px solid var(--line); border-radius: 10px; display: block; cursor: crosshair; }
+      .tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+      .tabs button { width: auto; padding: 4px 10px; font-size: 12px; }
+      .tabs button.active { border-color: var(--accent); color: #cfe6ff; }
+      #log, #audit { height: 240px; overflow: auto; font-size: 11px; background: #070a11; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+      .msg { padding: 3px 5px; border-bottom: 1px solid #131a2b; }
+      .msg .meta { color: var(--muted); font-size: 10px; }
+      .hop { color: var(--accent); }
+      .p0 { color: var(--bad); }
+      .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: var(--muted); margin-top: 6px; }
+      .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+      .small { font-size: 11px; color: var(--muted); }
+      .gf-note { font-size: 11px; color: var(--warn); min-height: 14px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>RESILIENTLINK · MOBILE COMMAND POST</h1>
+      <span class="pill" id="conn">connecting…</span>
+      <span class="pill" id="cnt">officers: 0</span>
+      <span class="pill" id="peerPill" style="display:none"></span>
+      <span class="pill" id="convPill" style="display:none"></span>
+      <span style="flex:1"></span>
+      <span class="small">offline mesh · zero-trust · E2E encrypted</span>
+    </header>
+    <main>
+      <section>
+        <div class="card">
+          <h2>Tactical Map — live officer positions (telemetry) <span class="small" id="mapHint">· click to define a geofence</span></h2>
+          <canvas id="map" width="900" height="560"></canvas>
+          <div class="legend">
+            <span><span class="dot" style="background:#4ea1ff"></span>alpha</span>
+            <span><span class="dot" style="background:#45d39a"></span>bravo</span>
+            <span><span class="dot" style="background:#ffce4e"></span>command/MCP</span>
+            <span><span class="dot" style="background:#9b8cff"></span>repeater</span>
+            <span><span class="dot" style="background:#ff5f6d"></span>duress</span>
+            <span class="small">— links = current mesh topology</span>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="card">
+          <h2>Talk-group reassignment (B.2)</h2>
+          <div class="row">
+            <div><label>Officer</label><select id="raOfficer"></select></div>
+            <div><label>New talk-group</label>
+              <select id="raGroup"><option>alpha</option><option>bravo</option><option>command</option></select>
+            </div>
+          </div>
+          <button class="go" id="raBtn">Reassign talk-group</button>
+        </div>
+
+        <div class="card">
+          <h2>Direct channel — 1-to-1 (B.2)</h2>
+          <label>Officer</label>
+          <select id="dmOfficer"></select>
+          <label>Text</label>
+          <div class="row"><textarea id="dmText" rows="2" placeholder="direct order…"></textarea></div>
+          <div class="row">
+            <button class="go" id="dmSend">Send text (P1)</button>
+            <button class="go" id="dmPtt">🎙 Hold: voice</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Talk-group / broadcast directive</h2>
+          <div class="row">
+            <div><label>Target</label>
+              <select id="bcTarget"><option value="alpha">group: alpha</option><option value="bravo">group: bravo</option><option value="BROADCAST">ALL (broadcast)</option></select>
+            </div>
+          </div>
+          <label>Message</label>
+          <div class="row"><textarea id="bcText" rows="2" placeholder="directive…"></textarea></div>
+          <button class="go" id="bcSend">Send directive (P1)</button>
+        </div>
+
+        <div class="card">
+          <h2>Geofenced broadcast (B.2)</h2>
+          <div class="gf-note" id="gfNote">Click points on the map to draw a polygon.</div>
+          <label>Message to officers inside zone</label>
+          <div class="row"><textarea id="gfText" rows="2" placeholder="evacuate sector…"></textarea></div>
+          <div class="row">
+            <button class="go" id="gfSend">Send to geofence</button>
+            <button id="gfClear">Clear zone</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Emergency override</h2>
+          <label>Override broadcast text</label>
+          <div class="row"><textarea id="ovText" rows="2" placeholder="ALL UNITS: ...">ALL UNITS — command override</textarea></div>
+          <button class="danger" id="ovBtn">⚠ DURESS / OVERRIDE — P0 BROADCAST</button>
+        </div>
+
+        <div class="card">
+          <h2>Spectrum / jamming (T5) — force a live reroute</h2>
+          <div class="row">
+            <div><label>Jam node (kills its links)</label><select id="jamNode"></select></div>
+            <div style="flex:0 0 auto; display:flex; gap:7px; align-items:flex-end">
+              <button class="danger" id="jamBtn">⚡ Jam</button>
+              <button id="unjamBtn">Restore</button>
+            </div>
+          </div>
+          <div class="gf-note" id="jamNote">Jam the repeater R1 to watch O1→MCP reroute around the outage.</div>
+        </div>
+
+        <div class="card">
+          <div class="tabs">
+            <button class="active" id="tabLog">Traffic</button>
+            <button id="tabAudit">Incident audit log</button>
+          </div>
+          <div id="log"></div>
+          <div id="audit" style="display:none"></div>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./mcp.js"></script>
+  </body>
+</html>

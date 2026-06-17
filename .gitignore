@@ -1,0 +1,11 @@
+node_modules/
+
+# runtime artifacts (regenerated on run)
+incident-log.json
+**/incident-log.json
+*.log
+
+# release archives
+*.zip
+
+.DS_Store

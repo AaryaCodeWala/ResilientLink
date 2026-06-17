@@ -1,0 +1,21 @@
+{
+  "name": "resilientlink",
+  "version": "0.1.0",
+  "description": "Offline Hybrid Mesh Network (OHMN) software-only POC for tactical police comms",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "start": "node src/server/hub.js",
+    "demo": "node src/server/start-all.js",
+    "repeater": "node src/server/repeater.js",
+    "kpi": "node test/kpi-harness.js",
+    "ppt": "node tools/make-ppt.js",
+    "test": "node test/run-all.js"
+  },
+  "dependencies": {
+    "libsodium-wrappers": "^0.7.13",
+    "pptxgenjs": "^4.0.1",
+    "uuid": "^9.0.1",
+    "ws": "^8.16.0"
+  }
+}

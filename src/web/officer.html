@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ResilientLink — Officer Device</title>
+    <style>
+      :root {
+        --bg: #0b0e14;
+        --panel: #131826;
+        --panel2: #1b2233;
+        --line: #28324a;
+        --txt: #d7e0f0;
+        --muted: #8a97b3;
+        --accent: #4ea1ff;
+        --good: #45d39a;
+        --warn: #ffce4e;
+        --bad: #ff5f6d;
+        --p0: #ff5f6d;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font: 14px/1.45 ui-monospace, "Cascadia Code", Consolas, monospace;
+        background: var(--bg);
+        color: var(--txt);
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 16px;
+        background: var(--panel);
+        border-bottom: 1px solid var(--line);
+      }
+      header h1 { font-size: 15px; margin: 0; letter-spacing: 0.5px; }
+      .pill {
+        padding: 2px 9px;
+        border-radius: 999px;
+        font-size: 12px;
+        border: 1px solid var(--line);
+        color: var(--muted);
+      }
+      .pill.on { color: var(--good); border-color: var(--good); }
+      .pill.off { color: var(--bad); border-color: var(--bad); }
+      main {
+        display: grid;
+        grid-template-columns: 1fr 1.3fr;
+        gap: 12px;
+        padding: 12px;
+        align-items: start;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px;
+      }
+      .card h2 {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: var(--muted);
+        margin: 0 0 10px;
+      }
+      label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 3px; }
+      input, select, textarea, button {
+        font: inherit;
+        background: var(--panel2);
+        color: var(--txt);
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        padding: 7px 9px;
+        width: 100%;
+      }
+      button { cursor: pointer; width: auto; }
+      button:hover { border-color: var(--accent); }
+      .row { display: flex; gap: 8px; align-items: end; }
+      .row > * { flex: 1; }
+      .ptt {
+        width: 100%;
+        padding: 22px;
+        font-size: 16px;
+        font-weight: bold;
+        background: var(--panel2);
+        border: 2px solid var(--accent);
+        border-radius: 12px;
+        margin-top: 8px;
+        user-select: none;
+      }
+      .ptt.live { background: var(--bad); border-color: var(--bad); color: #fff; }
+      .duress {
+        margin-top: 8px;
+        border-color: var(--p0);
+        color: var(--p0);
+      }
+      .duress:hover { background: var(--p0); color: #fff; }
+      #log {
+        height: 360px;
+        overflow: auto;
+        font-size: 12px;
+        background: #0a0d15;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px;
+      }
+      .msg { padding: 4px 6px; border-bottom: 1px solid #161c2b; }
+      .msg .meta { color: var(--muted); font-size: 11px; }
+      .hop { color: var(--accent); }
+      .tag { font-size: 10px; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); }
+      .tag.p0 { color: var(--p0); border-color: var(--p0); }
+      .kv { display: flex; justify-content: space-between; padding: 2px 0; font-size: 12px; }
+      .kv span:first-child { color: var(--muted); }
+      .small { font-size: 11px; color: var(--muted); }
+      audio { display: none; }
+      #wipe {
+        position: fixed; inset: 0; z-index: 999; display: none;
+        background: repeating-linear-gradient(45deg, #1a0408, #1a0408 18px, #260509 18px, #260509 36px);
+        color: #ff5f6d; align-items: center; justify-content: center; text-align: center;
+        flex-direction: column; gap: 14px; font-weight: bold; letter-spacing: 1px;
+      }
+      #wipe.on { display: flex; }
+      #wipe h2 { font-size: 28px; margin: 0; }
+      #wipe .blink { animation: blink 1s steps(2, start) infinite; }
+      @keyframes blink { to { visibility: hidden; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>RESILIENTLINK · OFFICER <span id="nodeId">—</span></h1>
+      <span class="pill" id="conn">connecting…</span>
+      <span class="pill" id="grp">group: —</span>
+      <span class="pill" id="convPill" style="display:none"></span>
+      <span style="flex:1"></span>
+      <span class="small">offline mesh · E2E encrypted</span>
+    </header>
+    <main>
+      <section class="card">
+        <h2>Push To Talk</h2>
+        <label>Destination</label>
+        <select id="voiceDst"></select>
+        <button class="ptt" id="ptt">HOLD TO TALK</button>
+        <button class="duress" id="duressBtn">⚠ DURESS / OFFICER DOWN (P0)</button>
+        <div class="small" id="voiceStat" style="margin-top:6px"></div>
+
+        <h2 style="margin-top:16px">Duress wake-phrase</h2>
+        <label><input type="checkbox" id="wakeArm" style="width:auto" /> Arm covert wake-phrase + panic gesture</label>
+        <input id="wakeInput" placeholder='type the wake-phrase to trigger…' />
+        <div class="small" id="wakeNote" style="margin-top:4px">
+          phrase: <b>officer needs help</b> · panic: press <b>`</b> (backtick) 3× fast ·
+          fully offline (no cloud STT — production uses an on-device wake-word model)
+        </div>
+
+        <h2 style="margin-top:16px">Tactical Text</h2>
+        <label>Destination</label>
+        <select id="textDst"></select>
+        <label>Message</label>
+        <div class="row">
+          <textarea id="textMsg" rows="2" placeholder="type message…"></textarea>
+        </div>
+        <button id="sendText" style="margin-top:8px">Send (P3)</button>
+
+        <h2 style="margin-top:16px">My Status</h2>
+        <div class="kv"><span>node id</span><span id="sId">—</span></div>
+        <div class="kv"><span>neighbors</span><span id="sNbr">—</span></div>
+        <div class="kv"><span>route → MCP</span><span id="sRoute">—</span></div>
+        <div class="kv"><span>handshakes</span><span id="sHs">—</span></div>
+        <div class="kv"><span>telemetry</span><span id="sTel">on (30s)</span></div>
+      </section>
+
+      <section class="card">
+        <h2>Traffic Log <span class="small" id="counters"></span></h2>
+        <div id="log"></div>
+      </section>
+    </main>
+    <audio id="player"></audio>
+    <div id="wipe">
+      <div class="blink">🚨 DURESS ACTIVE 🚨</div>
+      <h2>DEVICE WIPED</h2>
+      <div>Local keys &amp; tactical data purged · P0 officer-down beacon transmitted</div>
+      <div class="small" style="color:#caa">(simulated remote-wipe flag — see §C.4)</div>
+    </div>
+    <script type="module" src="./officer.js"></script>
+  </body>
+</html>

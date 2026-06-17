@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(node test/m1-check.js 2>&1)",
+      "Bash(tasklist)"
+    ]
+  }
+}
